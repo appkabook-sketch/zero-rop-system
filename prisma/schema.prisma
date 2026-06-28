@@ -1,0 +1,237 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  CASHIER
+  WAITER
+}
+
+enum TableStatus {
+  EMPTY
+  OCCUPIED
+  RESERVED
+  CLEANING
+}
+
+enum OrderStatus {
+  OPEN
+  PREPARING
+  READY
+  SERVED
+  PAID
+  CANCELLED
+}
+
+enum PaymentType {
+  CASH
+  CARD
+  MIXED
+}
+
+enum PaymentPartType {
+  CASH
+  CARD
+}
+
+enum StockMovementType {
+  SALE
+  PURCHASE
+  WASTE
+  ADJUSTMENT
+  RETURN
+}
+
+enum CashMovementType {
+  SALE
+  REFUND
+  EXPENSE
+  OPENING
+  CLOSING
+}
+
+model User {
+  id           String         @id @default(cuid())
+  name         String
+  email        String         @unique
+  passwordHash String
+  role         Role           @default(WAITER)
+  active       Boolean        @default(true)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  orders       Order[]
+  payments     Payment[]
+  activities   ActivityLog[]
+  stockMoves   StockMovement[]
+}
+
+model Category {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  slug        String    @unique
+  color       String    @default("#22c55e")
+  icon        String    @default("coffee")
+  sortOrder   Int       @default(0)
+  active      Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  products    Product[]
+}
+
+model Product {
+  id                  String          @id @default(cuid())
+  name                String
+  slug                String          @unique
+  description         String
+  price               Decimal         @db.Decimal(10, 2)
+  costPrice           Decimal         @db.Decimal(10, 2)
+  stockQuantity       Int             @default(0)
+  criticalStock       Int             @default(5)
+  unit                String          @default("adet")
+  image               String
+  active              Boolean         @default(true)
+  showInQrMenu        Boolean         @default(true)
+  soldOut             Boolean         @default(false)
+  preparationMinutes  Int             @default(8)
+  vatRate             Decimal?        @db.Decimal(5, 2)
+  categoryId          String
+  category            Category        @relation(fields: [categoryId], references: [id])
+  orderItems          OrderItem[]
+  stockMovements      StockMovement[]
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+}
+
+model TableArea {
+  id        String      @id @default(cuid())
+  name      String      @unique
+  sortOrder Int         @default(0)
+  tables    CafeTable[]
+}
+
+model CafeTable {
+  id          String      @id @default(cuid())
+  name        String      @unique
+  qrSlug      String      @unique
+  seats       Int         @default(4)
+  status      TableStatus @default(EMPTY)
+  areaId      String
+  area        TableArea   @relation(fields: [areaId], references: [id])
+  orders      Order[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+}
+
+model Order {
+  id             String         @id @default(cuid())
+  orderNo        String         @unique
+  status         OrderStatus    @default(OPEN)
+  tableId        String
+  table          CafeTable      @relation(fields: [tableId], references: [id])
+  userId         String?
+  user           User?          @relation(fields: [userId], references: [id])
+  subtotal       Decimal        @db.Decimal(10, 2) @default(0)
+  discountType   String? 
+  discountValue  Decimal        @db.Decimal(10, 2) @default(0)
+  discountAmount Decimal        @db.Decimal(10, 2) @default(0)
+  serviceCharge  Decimal        @db.Decimal(10, 2) @default(0)
+  total          Decimal        @db.Decimal(10, 2) @default(0)
+  note           String?
+  openedAt       DateTime       @default(now())
+  closedAt       DateTime?
+  items          OrderItem[]
+  payments       Payment[]
+  cashMovements  CashMovement[]
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+}
+
+model OrderItem {
+  id          String      @id @default(cuid())
+  orderId     String
+  order       Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId   String
+  product     Product     @relation(fields: [productId], references: [id])
+  quantity    Int
+  paidQuantity Int       @default(0)
+  unitPrice   Decimal     @db.Decimal(10, 2)
+  lineTotal   Decimal     @db.Decimal(10, 2)
+  note        String?
+  kitchenStatus OrderStatus @default(PREPARING)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+}
+
+model Payment {
+  id          String        @id @default(cuid())
+  orderId     String
+  order       Order         @relation(fields: [orderId], references: [id])
+  userId      String?
+  user        User?         @relation(fields: [userId], references: [id])
+  type        PaymentType
+  amount      Decimal       @db.Decimal(10, 2)
+  receivedAt  DateTime      @default(now())
+  parts       PaymentPart[]
+}
+
+model PaymentPart {
+  id        String          @id @default(cuid())
+  paymentId String
+  payment   Payment         @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  type      PaymentPartType
+  amount    Decimal         @db.Decimal(10, 2)
+}
+
+model StockMovement {
+  id          String            @id @default(cuid())
+  productId   String
+  product     Product           @relation(fields: [productId], references: [id])
+  userId      String?
+  user        User?             @relation(fields: [userId], references: [id])
+  type        StockMovementType
+  quantity    Int
+  beforeQty   Int
+  afterQty    Int
+  note        String?
+  createdAt   DateTime          @default(now())
+}
+
+model CashMovement {
+  id          String           @id @default(cuid())
+  orderId     String?
+  order       Order?           @relation(fields: [orderId], references: [id])
+  type        CashMovementType
+  amount      Decimal          @db.Decimal(10, 2)
+  description String
+  createdAt   DateTime         @default(now())
+}
+
+model Setting {
+  id                   String   @id @default(cuid())
+  cafeName             String   @default("Loca Cafe")
+  address              String   @default("Demo Mah. Lezzet Sok. No:1")
+  phone                String   @default("+90 555 000 00 00")
+  taxInfo              String?
+  serviceChargeEnabled Boolean  @default(true)
+  serviceChargeRate    Decimal  @db.Decimal(5, 2) @default(8)
+  defaultDiscountRate   Decimal  @db.Decimal(5, 2) @default(0)
+  currency             String   @default("TRY")
+  receiptFooter        String   @default("Afiyet olsun, yine bekleriz.")
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+}
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  action    String
+  detail    String
+  createdAt DateTime @default(now())
+}

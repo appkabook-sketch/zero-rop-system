@@ -1,0 +1,44 @@
+CREATE TYPE "Role" AS ENUM ('ADMIN', 'CASHIER', 'WAITER');
+CREATE TYPE "TableStatus" AS ENUM ('EMPTY', 'OCCUPIED', 'RESERVED', 'CLEANING');
+CREATE TYPE "OrderStatus" AS ENUM ('OPEN', 'PREPARING', 'READY', 'SERVED', 'PAID', 'CANCELLED');
+CREATE TYPE "PaymentType" AS ENUM ('CASH', 'CARD', 'MIXED');
+CREATE TYPE "PaymentPartType" AS ENUM ('CASH', 'CARD');
+CREATE TYPE "StockMovementType" AS ENUM ('SALE', 'PURCHASE', 'WASTE', 'ADJUSTMENT', 'RETURN');
+CREATE TYPE "CashMovementType" AS ENUM ('SALE', 'REFUND', 'EXPENSE', 'OPENING', 'CLOSING');
+
+CREATE TABLE "User" ("id" TEXT NOT NULL, "name" TEXT NOT NULL, "email" TEXT NOT NULL, "passwordHash" TEXT NOT NULL, "role" "Role" NOT NULL DEFAULT 'WAITER', "active" BOOLEAN NOT NULL DEFAULT true, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "updatedAt" TIMESTAMP(3) NOT NULL, CONSTRAINT "User_pkey" PRIMARY KEY ("id"));
+CREATE TABLE "Category" ("id" TEXT NOT NULL, "name" TEXT NOT NULL, "slug" TEXT NOT NULL, "color" TEXT NOT NULL DEFAULT '#22c55e', "icon" TEXT NOT NULL DEFAULT 'coffee', "sortOrder" INTEGER NOT NULL DEFAULT 0, "active" BOOLEAN NOT NULL DEFAULT true, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "updatedAt" TIMESTAMP(3) NOT NULL, CONSTRAINT "Category_pkey" PRIMARY KEY ("id"));
+CREATE TABLE "Product" ("id" TEXT NOT NULL, "name" TEXT NOT NULL, "slug" TEXT NOT NULL, "description" TEXT NOT NULL, "price" DECIMAL(10,2) NOT NULL, "costPrice" DECIMAL(10,2) NOT NULL, "stockQuantity" INTEGER NOT NULL DEFAULT 0, "criticalStock" INTEGER NOT NULL DEFAULT 5, "unit" TEXT NOT NULL DEFAULT 'adet', "image" TEXT NOT NULL, "active" BOOLEAN NOT NULL DEFAULT true, "showInQrMenu" BOOLEAN NOT NULL DEFAULT true, "soldOut" BOOLEAN NOT NULL DEFAULT false, "preparationMinutes" INTEGER NOT NULL DEFAULT 8, "vatRate" DECIMAL(5,2), "categoryId" TEXT NOT NULL, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "updatedAt" TIMESTAMP(3) NOT NULL, CONSTRAINT "Product_pkey" PRIMARY KEY ("id"));
+CREATE TABLE "TableArea" ("id" TEXT NOT NULL, "name" TEXT NOT NULL, "sortOrder" INTEGER NOT NULL DEFAULT 0, CONSTRAINT "TableArea_pkey" PRIMARY KEY ("id"));
+CREATE TABLE "CafeTable" ("id" TEXT NOT NULL, "name" TEXT NOT NULL, "qrSlug" TEXT NOT NULL, "seats" INTEGER NOT NULL DEFAULT 4, "status" "TableStatus" NOT NULL DEFAULT 'EMPTY', "areaId" TEXT NOT NULL, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "updatedAt" TIMESTAMP(3) NOT NULL, CONSTRAINT "CafeTable_pkey" PRIMARY KEY ("id"));
+CREATE TABLE "Order" ("id" TEXT NOT NULL, "orderNo" TEXT NOT NULL, "status" "OrderStatus" NOT NULL DEFAULT 'OPEN', "tableId" TEXT NOT NULL, "userId" TEXT, "subtotal" DECIMAL(10,2) NOT NULL DEFAULT 0, "discountType" TEXT, "discountValue" DECIMAL(10,2) NOT NULL DEFAULT 0, "discountAmount" DECIMAL(10,2) NOT NULL DEFAULT 0, "serviceCharge" DECIMAL(10,2) NOT NULL DEFAULT 0, "total" DECIMAL(10,2) NOT NULL DEFAULT 0, "note" TEXT, "openedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "closedAt" TIMESTAMP(3), "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "updatedAt" TIMESTAMP(3) NOT NULL, CONSTRAINT "Order_pkey" PRIMARY KEY ("id"));
+CREATE TABLE "OrderItem" ("id" TEXT NOT NULL, "orderId" TEXT NOT NULL, "productId" TEXT NOT NULL, "quantity" INTEGER NOT NULL, "unitPrice" DECIMAL(10,2) NOT NULL, "lineTotal" DECIMAL(10,2) NOT NULL, "note" TEXT, "kitchenStatus" "OrderStatus" NOT NULL DEFAULT 'PREPARING', "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "updatedAt" TIMESTAMP(3) NOT NULL, CONSTRAINT "OrderItem_pkey" PRIMARY KEY ("id"));
+CREATE TABLE "Payment" ("id" TEXT NOT NULL, "orderId" TEXT NOT NULL, "userId" TEXT, "type" "PaymentType" NOT NULL, "amount" DECIMAL(10,2) NOT NULL, "receivedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT "Payment_pkey" PRIMARY KEY ("id"));
+CREATE TABLE "PaymentPart" ("id" TEXT NOT NULL, "paymentId" TEXT NOT NULL, "type" "PaymentPartType" NOT NULL, "amount" DECIMAL(10,2) NOT NULL, CONSTRAINT "PaymentPart_pkey" PRIMARY KEY ("id"));
+CREATE TABLE "StockMovement" ("id" TEXT NOT NULL, "productId" TEXT NOT NULL, "userId" TEXT, "type" "StockMovementType" NOT NULL, "quantity" INTEGER NOT NULL, "beforeQty" INTEGER NOT NULL, "afterQty" INTEGER NOT NULL, "note" TEXT, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT "StockMovement_pkey" PRIMARY KEY ("id"));
+CREATE TABLE "CashMovement" ("id" TEXT NOT NULL, "orderId" TEXT, "type" "CashMovementType" NOT NULL, "amount" DECIMAL(10,2) NOT NULL, "description" TEXT NOT NULL, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT "CashMovement_pkey" PRIMARY KEY ("id"));
+CREATE TABLE "Setting" ("id" TEXT NOT NULL, "cafeName" TEXT NOT NULL DEFAULT 'Loca Cafe', "address" TEXT NOT NULL DEFAULT 'Demo Mah. Lezzet Sok. No:1', "phone" TEXT NOT NULL DEFAULT '+90 555 000 00 00', "taxInfo" TEXT, "serviceChargeEnabled" BOOLEAN NOT NULL DEFAULT true, "serviceChargeRate" DECIMAL(5,2) NOT NULL DEFAULT 8, "defaultDiscountRate" DECIMAL(5,2) NOT NULL DEFAULT 0, "currency" TEXT NOT NULL DEFAULT 'TRY', "receiptFooter" TEXT NOT NULL DEFAULT 'Afiyet olsun, yine bekleriz.', "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "updatedAt" TIMESTAMP(3) NOT NULL, CONSTRAINT "Setting_pkey" PRIMARY KEY ("id"));
+CREATE TABLE "ActivityLog" ("id" TEXT NOT NULL, "userId" TEXT, "action" TEXT NOT NULL, "detail" TEXT NOT NULL, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT "ActivityLog_pkey" PRIMARY KEY ("id"));
+
+CREATE UNIQUE INDEX "User_email_key" ON "User"("email");
+CREATE UNIQUE INDEX "Category_name_key" ON "Category"("name");
+CREATE UNIQUE INDEX "Category_slug_key" ON "Category"("slug");
+CREATE UNIQUE INDEX "Product_slug_key" ON "Product"("slug");
+CREATE UNIQUE INDEX "TableArea_name_key" ON "TableArea"("name");
+CREATE UNIQUE INDEX "CafeTable_name_key" ON "CafeTable"("name");
+CREATE UNIQUE INDEX "CafeTable_qrSlug_key" ON "CafeTable"("qrSlug");
+CREATE UNIQUE INDEX "Order_orderNo_key" ON "Order"("orderNo");
+
+ALTER TABLE "Product" ADD CONSTRAINT "Product_categoryId_fkey" FOREIGN KEY ("categoryId") REFERENCES "Category"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "CafeTable" ADD CONSTRAINT "CafeTable_areaId_fkey" FOREIGN KEY ("areaId") REFERENCES "TableArea"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "Order" ADD CONSTRAINT "Order_tableId_fkey" FOREIGN KEY ("tableId") REFERENCES "CafeTable"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "Order" ADD CONSTRAINT "Order_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "OrderItem" ADD CONSTRAINT "OrderItem_orderId_fkey" FOREIGN KEY ("orderId") REFERENCES "Order"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "OrderItem" ADD CONSTRAINT "OrderItem_productId_fkey" FOREIGN KEY ("productId") REFERENCES "Product"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "Payment" ADD CONSTRAINT "Payment_orderId_fkey" FOREIGN KEY ("orderId") REFERENCES "Order"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "Payment" ADD CONSTRAINT "Payment_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "PaymentPart" ADD CONSTRAINT "PaymentPart_paymentId_fkey" FOREIGN KEY ("paymentId") REFERENCES "Payment"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "StockMovement" ADD CONSTRAINT "StockMovement_productId_fkey" FOREIGN KEY ("productId") REFERENCES "Product"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "StockMovement" ADD CONSTRAINT "StockMovement_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "CashMovement" ADD CONSTRAINT "CashMovement_orderId_fkey" FOREIGN KEY ("orderId") REFERENCES "Order"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "ActivityLog" ADD CONSTRAINT "ActivityLog_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
